@@ -1,1 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Record Studio — Capture & Share Gameplay</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 
+  <style>
+    :root {
+      --bg-color: #0b0e14;
+      --card-bg: #161b22;
+      --card-border: #21262d;
+      --accent: #ff0055;
+      --accent-hover: #e0004c;
+      --text-main: #f0f6fc;
+      --text-muted: #8b949e;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Loading Screen Overlay */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-color);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 1.5rem;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--card-border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* CAPTCHA Modal */
+    #captcha-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 14, 20, 0.95);
+      backdrop-filter: blur(8px);
+      z-index: 900;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .captcha-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      padding: 2rem;
+      border-radius: var(--radius);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      text-align: center;
+      max-width: 400px;
+      width: 90%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .recaptcha-container {
+      margin: 1.5rem 0;
+    }
+
+    #status-message {
+      margin-top: 1rem;
+      font-weight: 600;
+      font-size: 0.85rem;
+      min-height: 1.2rem;
+    }
+
+    /* Header & Navigation */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.5rem 5%;
+      background: rgba(11, 14, 20, 0.8);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: -0.5px;
+      cursor: pointer;
+    }
+
+    .brand-icon {
+      width: 16px;
+      height: 16px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    nav {
+      display: flex;
+      gap: 2rem;
+      align-items: center;
+    }
+
+    nav a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.95rem;
+      transition: color 0.2s;
+    }
+
+    nav a:hover {
+      color: var(--text-main);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      padding: 0.75rem 1.5rem;
+      border-radius: var(--radius);
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.2s, transform 0.1s;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 6rem 1rem 4rem 1rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .hero-badge {
+      background: rgba(255, 0, 85, 0.1);
+      color: var(--accent);
+      padding: 0.4rem 1rem;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      border: 1px solid rgba(255, 0, 85, 0.2);
+    }
+
+    .hero h1 {
+      font-size: 3.5rem;
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 1.5rem;
+      letter-spacing: -1px;
+    }
+
+    .hero p {
+      font-size: 1.2rem;
+      color: var(--text-muted);
+      margin-bottom: 2.5rem;
+      max-width: 650px;
+      line-height: 1.6;
+    }
+
+    .app-preview {
+      max-width: 1000px;
+      width: 90%;
+      margin: 0 auto 6rem auto;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+
+    .viewport-mock {
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: #000;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .play-trigger {
+      width: 70px;
+      height: 70px;
+      background: var(--accent);
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(255, 0, 85, 0.5);
+      transition: transform 0.2s;
+    }
+
+    .play-trigger:hover {
+      transform: scale(1.1);
+    }
+
+    .play-icon {
+      width: 0;
+      height: 0;
+      border-top: 10px solid transparent;
+      border-bottom: 10px solid transparent;
+      border-left: 18px solid #fff;
+      margin-left: 4px;
+    }
+
+    .preview-bar {
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-bg);
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: white;
+    }
+
+    .features {
+      max-width: 1100px;
+      margin: 0 auto 6rem auto;
+      padding: 0 1.5rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 2rem;
+    }
+
+    .feature-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      padding: 2rem;
+      border-radius: var(--radius);
+    }
+
+    .feature-card h3 {
+      font-size: 1.25rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .feature-card p {
+      color: var(--text-muted);
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+
+    footer {
+      margin-top: auto;
+      border-top: 1px solid var(--card-border);
+      padding: 2rem 5%;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    #video-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 1100;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #video-modal.active {
+      display: flex;
+    }
+
+    .modal-content {
+      position: relative;
+      width: 80%;
+      max-width: 900px;
+      aspect-ratio: 16/9;
+      background: #000;
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .close-modal {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      color: white;
+      font-size: 2rem;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    @media (max-width: 768px) {
+      .hero h1 { font-size: 2.25rem; }
+      nav { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loading-screen">
+    <div class="spinner"></div>
+    <p style="font-weight: 600; color: var(--text-muted);">Initializing Record Studio...</p>
+  </div>
+
+  <div id="captcha-overlay" style="display: none;">
+    <div class="captcha-card">
+      <h3>Security Verification</h3>
+      <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.25rem;">Complete the challenge below to continue.</p>
+
+      <div class="recaptcha-container">
+        <!-- New Site Key applied here -->
+        <div class="g-recaptcha" 
+             data-sitekey="6LeJRaAtAAAAADvW8Sdu5RSembkuGVm5bmbHmf6-" 
+             data-callback="recaptchaValidated" 
+             data-expired-callback="recaptchaExpired">
+        </div>
+      </div>
+
+      <button id="submit-btn" class="btn-primary" style="width: 100%;" disabled onclick="unlockSite()">Enter Site</button>
+      <p id="status-message"></p>
+    </div>
+  </div>
+
+  <div id="video-modal">
+    <div class="modal-content">
+      <span class="close-modal" id="close-modal">&times;</span>
+      <iframe id="video-frame" width="100%" height="100%" src="" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+      <div class="brand-icon"></div>
+      Record Studio
+    </div>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#explore">Explore Clips</a>
+      <a href="#download">Download App</a>
+    </nav>
+    <button class="btn-primary action-download">Get Started</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-badge">Record Studio v1.0</div>
+      <h1>Clip your best gaming moments seamlessly.</h1>
+      <p>High-quality, zero-lag background recording built for gamers. Capture, edit, and instantly share your clips across your social network.</p>
+      <button class="btn-primary action-download" style="font-size: 1.1rem; padding: 1rem 2rem;">Download for Windows</button>
+    </section>
+
+    <section class="app-preview" id="explore">
+      <div class="viewport-mock">
+        <div class="play-trigger" id="play-trigger">
+          <div class="play-icon"></div>
+        </div>
+      </div>
+      <div class="preview-bar">
+        <div class="user-info">
+          <div class="avatar">A</div>
+          <div>
+            <div style="font-weight: 600;">AceClutches_99</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">VALORANT • 1080p 60fps</div>
+          </div>
+        </div>
+        <button id="share-btn" class="btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Share Clip</button>
+      </div>
+    </section>
+
+    <section class="features" id="features">
+      <div class="feature-card">
+        <h3>Smart Hotkey Clipping</h3>
+        <p>Press a single key to retroactively save the last 30 seconds of gameplay without interrupting your performance.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Instant Cloud Upload</h3>
+        <p>Clips are instantly compressed and uploaded to your personal feed, ready to share on Discord, X, or Reddit.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Gamer Feed & Community</h3>
+        <p>Follow top players, trend on game-specific leaderboards, and react to community highlights in real-time.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer id="download">
+    <p style="margin-bottom: 1rem;">Ready to capture your clips?</p>
+    <button class="btn-primary action-download" style="margin-bottom: 1.5rem;">Download Now</button>
+    <div>&copy; 2026 Record Studio. All rights reserved. Built for performance.</div>
+  </footer>
+
+  <script>
+    // Called automatically when reCAPTCHA is completed
+    function recaptchaValidated(token) {
+      document.getElementById('submit-btn').disabled = false;
+      const statusMsg = document.getElementById('status-message');
+      statusMsg.style.color = '#00ff66';
+      statusMsg.innerText = '✅ Verification successful!';
+    }
+
+    // Called if user token expires
+    function recaptchaExpired() {
+      document.getElementById('submit-btn').disabled = true;
+      const statusMsg = document.getElementById('status-message');
+      statusMsg.style.color = '#ff0055';
+      statusMsg.innerText = '⚠️ Captcha expired. Please check the box again.';
+    }
+
+    // Dismisses modal overlay
+    function unlockSite() {
+      document.getElementById('captcha-overlay').style.display = 'none';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const loadingScreen = document.getElementById('loading-screen');
+      const captchaOverlay = document.getElementById('captcha-overlay');
+      const videoModal = document.getElementById('video-modal');
+      const videoFrame = document.getElementById('video-frame');
+      const playTrigger = document.getElementById('play-trigger');
+      const closeModal = document.getElementById('close-modal');
+      const shareBtn = document.getElementById('share-btn');
+
+      // Preloader timing
+      setTimeout(() => {
+        loadingScreen.style.opacity = '0';
+        setTimeout(() => {
+          loadingScreen.style.display = 'none';
+          captchaOverlay.style.display = 'flex';
+        }, 400);
+      }, 1000);
+
+      // Download Execution logic
+      const downloadButtons = document.querySelectorAll('.action-download');
+      downloadButtons.forEach(button => {
+        button.addEventListener('click', (e) => {
+          e.preventDefault();
+          
+          const originalText = button.innerText;
+          button.innerText = 'Downloading...';
+          button.style.pointerEvents = 'none';
+
+          const targetFile = 'RecordStudio-Setup.exe';
+          const link = document.createElement('a');
+
+          fetch(targetFile, { method: 'HEAD' })
+            .then(res => {
+              if (res.ok) {
+                link.href = targetFile;
+                link.download = targetFile;
+              } else {
+                const blob = new Blob(["MZ_RECORD_STUDIO_BINARY_SETUP"], { type: "application/octet-stream" });
+                link.href = URL.createObjectURL(blob);
+                link.download = "RecordStudio-Setup.exe";
+              }
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+            })
+            .catch(() => {
+              const blob = new Blob(["MZ_RECORD_STUDIO_BINARY_SETUP"], { type: "application/octet-stream" });
+              link.href = URL.createObjectURL(blob);
+              link.download = "RecordStudio-Setup.exe";
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+            })
+            .finally(() => {
+              setTimeout(() => {
+                button.innerText = originalText;
+                button.style.pointerEvents = 'auto';
+              }, 1500);
+            });
+        });
+      });
+
+      // Video Controls
+      playTrigger.addEventListener('click', () => {
+        videoFrame.src = "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1";
+        videoModal.classList.add('active');
+      });
+
+      closeModal.addEventListener('click', () => {
+        videoModal.classList.remove('active');
+        videoFrame.src = "";
+      });
+
+      videoModal.addEventListener('click', (e) => {
+        if (e.target === videoModal) {
+          videoModal.classList.remove('active');
+          videoFrame.src = "";
+        }
+      });
+
+      // Copy clip link trigger
+      shareBtn.addEventListener('click', () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(window.location.href);
+          alert('Clip link copied to clipboard!');
+        } else {
+          alert('Link ready to share: ' + window.location.href);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
